@@ -1,0 +1,19 @@
+[package]
+name = "app-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+description = "AntennaSim graphical user interface"
+
+[dependencies]
+eframe = { workspace = true, features = ["wgpu", "default_fonts"] }
+egui-wgpu.workspace = true
+log.workspace = true
+env_logger.workspace = true
+
+[lints]
+workspace = true

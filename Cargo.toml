@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = ["crates/em-core", "crates/app-gui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT OR Apache-2.0"
+authors = ["Cristian Luque Domínguez"]
+repository = "https://github.com/cluqdom1304/AntennaSim"
+
+[workspace.dependencies]
+em-core = { path = "crates/em-core" }
+num-complex = "0.4.6"
+approx = "0.7.0"
+eframe = { version = "0.38.0", default-features = false }
+egui = "0.38.0"
+egui-wgpu = "0.38.0"
+log = "0.4"
+env_logger = "0.11"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# Código numérico: nombres cortos tipo z, x, k son lo natural.
+many_single_char_names = "allow"
+excessive_precision = "allow"
+unreadable_literal = "allow"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

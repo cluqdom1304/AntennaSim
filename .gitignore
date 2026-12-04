@@ -1,0 +1,34 @@
+# --- Rust / Cargo ---
+/target/
+**/*.rs.bk
+*.pdb
+# Cargo.lock SÍ se versiona: el proyecto es una aplicación y así las compilaciones son reproducibles.
+
+# --- Python (scripts auxiliares de validación) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# --- Editores e IDE ---
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- Sistema operativo ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Configuración local y secretos ---
+.env
+.env.*
+.claude/settings.local.json
+
+# --- Resultados generados por el usuario (simulaciones, capturas, vídeos) ---
+/out/
+/results/
+*.log
+# Los datos de referencia en validation/ sí se versionan.
