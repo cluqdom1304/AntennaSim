@@ -2,7 +2,7 @@
 
 An electromagnetic antenna simulator built from scratch, with in-house solvers, GPU-accelerated 2D/3D visualization and validation against theory and reference software.
 
-**Status (December 2026):** Phase 0 complete. Development is done with Claude Opus.
+**Status (December 2026):** Phases 0 and 1 complete. Development is done with Claude Opus.
 
 ### Agreed priorities
 1. **Antennas:** dipoles, dipole arrays and Yagi-Uda. The rest of the catalogue comes later.
@@ -55,7 +55,7 @@ Python is used only as an auxiliary tool: generating reference data and comparin
 
 `num-complex`, `faer` (dense complex LU), `rayon`, `glam`, `wgpu`, `eframe`/`egui`, `egui_plot`, `serde` + `toml`, `clap`, `approx`, `criterion`. Versions are pinned in Phase 0, after checking `wgpu`/`egui` compatibility.
 
-**Pinned in Phase 0:** `eframe`/`egui`/`egui-wgpu` 0.38.0 (with `wgpu` 30.0.2), `num-complex` 0.4.6, `approx` 0.7.0. The rest are pinned when introduced.
+**Pinned in Phase 0:** `eframe`/`egui`/`egui-wgpu` 0.38.0 (with `wgpu` 30.0.2), `num-complex` 0.4.6, `approx` 0.7.0. **Phase 1:** `clap` 4.6.10. The rest are pinned when introduced.
 
 ---
 
@@ -251,13 +251,15 @@ Each phase ends with something that works and with its tests green. Durations ar
 **Acceptance:** special functions and quadratures match tabulated values; the window starts on the NVIDIA GPU.
 
 ### Phase 1 — Analytical theory: dipoles and arrays (1–2 weeks)
-- [ ] Hertzian dipole and arbitrary-length dipole with sinusoidal current.
-- [ ] Array factor and pattern multiplication for dipole arrays (linear and planar).
-- [ ] Integration over the sphere: directivity, radiated power, HPBW, side lobes.
-- [ ] Self and mutual impedance by the induced EMF method.
-- [ ] CLI that exports CSV.
+- [x] Hertzian dipole and arbitrary-length dipole with sinusoidal current.
+- [x] Array factor and pattern multiplication for dipole arrays (linear and planar).
+- [x] Integration over the sphere: directivity, radiated power, HPBW, side lobes.
+- [x] Self and mutual impedance by the induced EMF method.
+- [x] CLI that exports CSV.
 
 **Acceptance:** the analytical cases in section 9.
+
+*Done:* crates `em-post` (common `Radiator` interface, sphere quadrature, cut analysis), `em-analytic` (Hertzian/short/sinusoidal dipoles, monopole over PEC, uniform loop, isotropic source, induced EMF), `em-arrays` (array factor, layouts, steering) and `app-cli` (`antennasim` binary). Also added, because the §9.1 cases need them: the λ/4 monopole and the small loop. Every row of §9.1 is checked by `crates/em-analytic/tests/acceptance_9_1.rs`; tighter checks compare with 30-digit mpmath references (`validation/reference/gen_analytic_dipoles.py`) and with closed forms for arrays of isotropic sources, and an invariant ties far field and induced EMF together (P_rad = ½ Re IᴴZI, agreement 10⁻¹¹).
 
 ### Phase 2 — Minimal viewer (1–2 weeks)
 The goal is to see results as soon as possible, without building the final interface yet.
@@ -360,7 +362,7 @@ With 4 GB of VRAM, the prudent target is on the order of 20–30 million cells.
 | Case | Reference |
 |---|---|
 | Hertzian dipole | D = 1.5 (1.76 dBi); R_r = 80π²(l/λ)² Ω |
-| λ/2 dipole, sinusoidal current | D ≈ 1.643 (2.15 dBi); HPBW ≈ 78°; Z ≈ 73.1 + j42.5 Ω (very thin wire) |
+| λ/2 dipole, sinusoidal current | D = 4/Cin(2π) ≈ 1.641 (2.15 dBi; Balanis rounds it to 1.643); HPBW ≈ 78°; Z ≈ 73.1 + j42.5 Ω (very thin wire) |
 | λ dipole, sinusoidal current | D ≈ 2.41 (3.82 dBi); HPBW ≈ 47.8° |
 | λ/4 monopole over infinite PEC | Z ≈ 36.5 + j21.3 Ω; D ≈ 5.16 dBi |
 | Small loop | R_r = 20π²(C/λ)⁴ Ω; D = 1.5 |
@@ -433,7 +435,7 @@ Targets to be measured with `criterion`, not guaranteed figures.
 ## 13. Next steps
 
 1. Phase 0: foundations. ✅
-2. Phase 1: pattern and directivity of dipoles and arrays.
+2. Phase 1: pattern and directivity of dipoles and arrays. ✅
 3. Phase 2: **first result on screen** (minimal viewer). Estimate for Phases 0–2: 3–5 weeks.
 4. Phase 3: impedance of a dipole computed with our own MoM and compared with NEC-2.
 5. Phase 4: first Yagi.

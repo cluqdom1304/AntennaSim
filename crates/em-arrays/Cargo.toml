@@ -1,0 +1,19 @@
+[package]
+name = "em-arrays"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Array factor and pattern multiplication for AntennaSim"
+
+[dependencies]
+em-core.workspace = true
+em-post.workspace = true
+
+[dev-dependencies]
+em-analytic.workspace = true
+
+[lints]
+workspace = true

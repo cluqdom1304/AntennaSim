@@ -1,6 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["crates/em-core", "crates/app-gui"]
+members = [
+    "crates/em-core",
+    "crates/em-post",
+    "crates/em-analytic",
+    "crates/em-arrays",
+    "crates/app-cli",
+    "crates/app-gui",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,8 +19,12 @@ repository = "https://github.com/cluqdom1304/AntennaSim"
 
 [workspace.dependencies]
 em-core = { path = "crates/em-core" }
+em-post = { path = "crates/em-post" }
+em-analytic = { path = "crates/em-analytic" }
+em-arrays = { path = "crates/em-arrays" }
 num-complex = "0.4.6"
 approx = "0.7.0"
+clap = { version = "4.6.10", features = ["derive"] }
 eframe = { version = "0.38.0", default-features = false }
 egui = "0.38.0"
 egui-wgpu = "0.38.0"

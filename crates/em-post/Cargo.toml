@@ -1,0 +1,15 @@
+[package]
+name = "em-post"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Common far-field interface, sphere integration and pattern analysis for AntennaSim"
+
+[dependencies]
+em-core.workspace = true
+
+[lints]
+workspace = true

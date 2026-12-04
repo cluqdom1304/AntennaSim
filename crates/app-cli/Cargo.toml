@@ -1,0 +1,23 @@
+[package]
+name = "app-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "AntennaSim command-line interface"
+
+[[bin]]
+name = "antennasim"
+path = "src/main.rs"
+
+[dependencies]
+em-core.workspace = true
+em-post.workspace = true
+em-analytic.workspace = true
+em-arrays.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

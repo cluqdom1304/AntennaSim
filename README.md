@@ -4,7 +4,7 @@ An electromagnetic antenna simulator written from scratch in Rust: in-house solv
 
 This is a personal project, built for fun and out of a genuine love for antennas and electromagnetics (yes, I'm a bit of a nerd). There's no rush and no commercial intent: the idea is to enjoy building it properly, understand every equation behind it, and end up with a tool for playing around with dipoles, arrays and Yagis while watching how they radiate. It is free software, and contributions are welcome.
 
-> **Current status (December 2026): Phase 0 complete.** The numerical foundations are in place and a window starts up on the GPU, but **it does not simulate antennas yet**. Next up are the analytical formulas for dipoles and arrays (Phase 1) and a first viewer (Phase 2). The full plan is in [`PLAN.md`](PLAN.md).
+> **Current status (December 2026): Phase 1 complete.** A command-line tool computes the patterns, directivity, beamwidths, side lobes and impedances of ideal dipoles, monopoles, loops and dipole arrays (analytical models with an assumed current), and exports them as CSV. There is no numerical solver (MoM) yet and no graphical viewer: the next step is a first viewer (Phase 2). The full plan is in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -50,6 +50,23 @@ This is a personal project, built for fun and out of a genuine love for antennas
   - Bessel J₀, J₁, Y₀, Y₁, I₀, I₁ with **complex argument**, plus scaled versions that do not overflow (needed for the skin effect in wires).
   - Sine and cosine integrals Si, Ci and Cin.
 
+**`em-post` crate**, shared by every engine:
+
+- `Radiator`: the common far-field interface. Analytical models and arrays implement it today; the MoM solver will implement it too, so everything downstream (parameters, CLI, viewer) works unchanged.
+- Integration over the sphere (Gauss-Legendre × trapezoidal rule, sized from the electrical size of the source so it converges to round-off): radiated power, pattern maximum and directivity.
+- Pattern-cut analysis: half-power and first-null beamwidths, main lobes (including symmetric and grating lobes) and side-lobe level.
+
+**`em-analytic` crate**, analytical models (level L0, assumed current distribution):
+
+- Dipoles with uniform (Hertzian), triangular (short) or sinusoidal current, any length, position and orientation.
+- λ/4 (or any height) monopole over an infinite perfect ground, by image theory.
+- Circular loop with uniform current (small loop as its limit) and an isotropic point source.
+- Self and mutual impedance of sinusoidal dipoles by the **induced EMF method**, for any relative position and orientation, from the exact near field of a sinusoidal filament.
+
+**`em-arrays` crate**: array factor and pattern multiplication; linear, rectangular and circular layouts; progressive phase and beam steering.
+
+**`antennasim` command (`app-cli`)**: summaries and CSV export for all of the above (see [Run](#run)).
+
 **`app-gui`**: a minimal `eframe` + `wgpu` window that automatically picks the dedicated GPU and shows which adapter it is using.
 
 ## Installation and usage
@@ -76,6 +93,46 @@ The first build takes a few minutes because it downloads and compiles the depend
 
 ### Run
 
+The `antennasim` command-line tool:
+
+```bash
+# Half-wave dipole: power, directivity, impedance and beam parameters
+cargo run --release -p app-cli -- dipole --length 0.5 --radius 1e-6
+
+# Same, exporting the principal cuts and the full 3D pattern as CSV
+cargo run --release -p app-cli -- dipole --cuts-csv cuts.csv --grid-csv grid.csv
+
+# Quarter-wave monopole over perfect ground, and a small loop
+cargo run --release -p app-cli -- monopole --height 0.25
+cargo run --release -p app-cli -- loop --circumference 0.05
+
+# 8 × 4 array of vertical half-wave dipoles in the XY plane, beam steered to θ = 30°, φ = 45°
+cargo run --release -p app-cli -- array --n1 8 --n2 4 --plane xy --steer 30,45
+
+# Mutual impedance of two parallel half-wave dipoles versus spacing
+cargo run --release -p app-cli -- mutual --spacing 0.05:3:0.01 --csv mutual.csv
+```
+
+Lengths are in wavelengths unless they carry a unit (`1.2m`, `30cm`, `5mm`); the default frequency (299.792458 MHz) makes λ = 1 m. `antennasim help <command>` lists every option. Example output:
+
+```text
+AntennaSim — analytical model (level L0: assumed current distribution)
+  Model                   : dipole (sinusoidal current), L = 0.5 λ (0.5 m), axis z
+  Frequency               : 299.792458 MHz (λ = 1 m)
+  Reference               : maximum current I_m = 1 A
+  Radiated power          : 36.539505 W
+  Directivity             : 1.6409224 (2.1509 dBi) at θ = 90.000°, φ = 0.000°
+  Radiation resistance    : 73.079010 Ω (from P_rad; closed form 73.079010 Ω)
+  Impedance (induced EMF) : 73.0790 + j42.5147 Ω referred to I_m; wire radius 1e-6 λ (1e-6 m)
+  Input impedance         : 73.0790 + j42.5147 Ω
+  Pattern cut             peak dBi   at (°) beams  HPBW (°)  FNBW (°)  SLL (dB)
+  elevation φ=0°            2.1509   90.000     2    78.078   180.000         —
+  elevation φ=90°           2.1509   90.000     2    78.078   180.000         —
+  azimuth θ=90°             2.1509     omni     —         —         —         —
+```
+
+The graphical window:
+
 ```bash
 # Open the AntennaSim window
 cargo run --release -p app-gui
@@ -99,6 +156,9 @@ And to see the errors against the reference values:
 
 ```bash
 cargo test -p em-core --test special_reference -- --nocapture
+cargo test -p em-analytic --test acceptance_9_1 -- --nocapture   # PLAN §9.1 table
+cargo test -p em-analytic --test reference_dipoles -- --nocapture
+cargo test -p em-arrays --test arrays -- --nocapture
 ```
 
 ## Repository layout
@@ -111,6 +171,10 @@ AntennaSim/
 │  ├─ em-core/             # constants, complex numbers, quadratures, special functions
 │  │  ├─ src/
 │  │  └─ tests/            # tests against tables and against mpmath
+│  ├─ em-post/             # Radiator interface, sphere integration, pattern cuts
+│  ├─ em-analytic/         # analytical models (L0) and induced EMF impedances
+│  ├─ em-arrays/           # array factor, layouts, steering
+│  ├─ app-cli/             # `antennasim` command-line tool
 │  └─ app-gui/             # graphical interface (eframe + wgpu)
 ├─ validation/
 │  └─ reference/           # reference data and the scripts that generate it
@@ -118,7 +182,7 @@ AntennaSim/
    └─ check.ps1            # full check: format, clippy, tests and window
 ```
 
-The crates for the other engines (`em-geometry`, `em-analytic`, `em-mom-wire`, `em-post`, `app-cli`…) will be created in the phase that needs them; the planned architecture is in `PLAN.md`, §7.
+The crates for the other engines (`em-geometry`, `em-mom-wire`, `em-io`…) will be created in the phase that needs them; the planned architecture is in `PLAN.md`, §7.
 
 ## Development
 
@@ -155,10 +219,11 @@ The code is kept free of `clippy` warnings and formatted with `rustfmt` (setting
 
 ### Regenerating the reference data
 
-The special-function reference values are computed with mpmath at 50 digits and stored in `validation/reference/special_functions.csv`, which the tests embed at compile time:
+Reference values are computed with mpmath and stored as CSV files under `validation/reference/`, which the tests embed at compile time:
 
 ```bash
-python validation/reference/gen_special_functions.py
+python validation/reference/gen_special_functions.py   # Bessel, Si/Ci (50 digits)
+python validation/reference/gen_analytic_dipoles.py    # dipole D, R, HPBW and mutual Z (30 digits)
 ```
 
 ### Main dependencies
@@ -168,8 +233,9 @@ python validation/reference/gen_special_functions.py
 | `num-complex` 0.4 | Complex arithmetic |
 | `eframe` / `egui` / `egui-wgpu` 0.38 (`wgpu` 30) | Window, interface and GPU |
 | `approx` 0.7 | Comparisons in tests |
+| `clap` 4.6 | Command-line parsing |
 
-`faer` (linear algebra), `rayon` (parallelism), `egui_plot`, `serde` + `toml`, `clap` and `criterion` will be added as the phases need them.
+`faer` (linear algebra), `rayon` (parallelism), `egui_plot`, `serde` + `toml` and `criterion` will be added as the phases need them.
 
 ### Contributing
 
@@ -177,7 +243,27 @@ Issues and pull requests are welcome. Before opening a pull request, run the che
 
 ## Validation
 
-Phase 0 results, checked automatically on every `cargo test`:
+Checked automatically on every `cargo test`.
+
+**Phase 1** (analytical models), the cases of `PLAN.md` §9.1 plus tighter references:
+
+| Case | Computed | Reference | Agreement |
+|---|---|---|---|
+| Hertzian dipole: D | 1.5 | 1.5 | 5·10⁻¹³ |
+| λ/2 dipole: D, HPBW | 1.640922 (2.1509 dBi), 78.0777° | mpmath, 30 digits | 10⁻¹⁰ rel., 10⁻⁷ ° |
+| λ/2 dipole, a = 10⁻⁶ λ: Z | 73.0790 + j42.5147 Ω | Balanis: 73.1 + j42.5 Ω | ✔ |
+| λ dipole: D, HPBW | 2.410998 (3.8220 dBi), 47.8351° | Balanis: 2.41, 47.8° | ✔ |
+| Dipoles from 0.01 λ to 2 λ: D, R_rad, HPBW | — | mpmath, 30 digits | ≤ 10⁻¹⁰ rel. |
+| λ/4 monopole on PEC: D, Z | 5.1612 dBi, 36.540 + j21.257 Ω | Balanis: 5.16 dBi, 36.5 + j21.3 Ω | ✔ |
+| Small loop, C = 0.01 λ: D, R_r | 1.49999, 1.9725·10⁻⁶ Ω | 1.5, 20π²(C/λ)⁴ | O((ka)²) |
+| Two λ/2 dipoles at d = λ/2: Z₁₂ | −12.5234 − j29.9079 Ω | Balanis: −12.5 − j29.9 Ω; mpmath | 10⁻⁸ Ω |
+| Mutual Z, side by side and collinear (13 spacings) | — | mpmath and Balanis (8-71) | 10⁻⁸ Ω |
+| Linear and planar arrays of isotropic sources: D | — | Closed form Σ wₘwₙ* sinc(k rₘₙ) | 10⁻¹⁰ rel. |
+| Uniform arrays: HPBW, FNBW, SLL | e.g. N = 10: 10.2092°, −12.966 dB | Brute force; −13.26 dB limit | 10⁻⁹ rad, 10⁻⁶ dB |
+| Power balance, dipole sets (incl. non-parallel) | P_rad from the pattern | ½ Re(IᴴZI) from induced EMF | 10⁻¹¹ rel. |
+| Reciprocity of skewed dipoles | Z₁₂ | Z₂₁ | 10⁻¹⁵ rel. |
+
+**Phase 0** (numerical foundations):
 
 | What | Against | Maximum error |
 |---|---|---|
@@ -188,7 +274,7 @@ Phase 0 results, checked automatically on every `cargo test`:
 | Wronskian J₁Y₀ − J₀Y₁ = 2/(πz) | Exact identity over the whole complex plane | ≤ 10⁻¹³ |
 | Half-wave dipole R_r = η/(4π)·Cin(2π) | Balanis: 73.08 Ω | < 0.01 Ω |
 
-Later phases will add comparisons with the analytical cases in `PLAN.md` §9.1 and with NEC-2. There is no access to a lab, so the program is **verified numerically** (theory, NEC-2, literature and invariants such as reciprocity and power conservation), but not validated against measurements of its own.
+Later phases will add comparisons with NEC-2. There is no access to a lab, so the program is **verified numerically** (theory, NEC-2, literature and invariants such as reciprocity and power conservation), but not validated against measurements of its own.
 
 ## Documentation
 
@@ -216,8 +302,8 @@ The full list is in `PLAN.md`, §12.
 | Phase | Content | Status |
 |---|---|---|
 | 0 | Foundations: workspace, `em-core`, window on the GPU | ✅ Done |
-| 1 | Analytical theory: dipoles, arrays, directivity, mutual impedance, CLI | ⏳ Next |
-| 2 | Minimal viewer: 3D pattern, polar plots, live sliders | |
+| 1 | Analytical theory: dipoles, arrays, directivity, mutual impedance, CLI | ✅ Done |
+| 2 | Minimal viewer: 3D pattern, polar plots, live sliders | ⏳ Next |
 | 3 | Straight-wire MoM, compared with NEC-2 | |
 | 4 | Multiple wires: **first Yagi**, junctions, ground, loads, `.nec` files | |
 | 5 | Full parameter catalogue, array synthesis, Touchstone | |

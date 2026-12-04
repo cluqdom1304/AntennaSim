@@ -1,0 +1,16 @@
+[package]
+name = "em-analytic"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Analytical (L0) antenna models for AntennaSim: dipoles, monopole, loop, induced EMF"
+
+[dependencies]
+em-core.workspace = true
+em-post.workspace = true
+
+[lints]
+workspace = true
