@@ -2,33 +2,33 @@
 /target/
 **/*.rs.bk
 *.pdb
-# Cargo.lock SÍ se versiona: el proyecto es una aplicación y así las compilaciones son reproducibles.
+# Cargo.lock IS committed: this is an application, so builds stay reproducible.
 
-# --- Python (scripts auxiliares de validación) ---
+# --- Python (auxiliary validation scripts) ---
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 .ipynb_checkpoints/
 
-# --- Editores e IDE ---
+# --- Editors and IDEs ---
 .vscode/
 .idea/
 *.swp
 *~
 
-# --- Sistema operativo ---
+# --- Operating system ---
 Thumbs.db
 Desktop.ini
 .DS_Store
 
-# --- Configuración local y secretos ---
+# --- Local configuration and secrets ---
 .env
 .env.*
 .claude/settings.local.json
 
-# --- Resultados generados por el usuario (simulaciones, capturas, vídeos) ---
+# --- User-generated output (simulations, screenshots, videos) ---
 /out/
 /results/
 *.log
-# Los datos de referencia en validation/ sí se versionan.
+# Reference data under validation/ IS committed.

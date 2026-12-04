@@ -1,5 +1,5 @@
-# Comprobación completa del workspace: formato, clippy, tests y arranque de la ventana.
-# Uso:  pwsh scripts/check.ps1   (añadir -NoGui para omitir la prueba de la ventana)
+# Full workspace check: formatting, clippy, tests and window start-up.
+# Usage:  pwsh scripts/check.ps1   (add -NoGui to skip the window test)
 param([switch]$NoGui)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -7,13 +7,13 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 function Step($name, [scriptblock]$cmd) {
     Write-Host "==> $name" -ForegroundColor Cyan
     & $cmd
-    if ($LASTEXITCODE -ne 0) { Write-Host "FALLO: $name" -ForegroundColor Red; exit 1 }
+    if ($LASTEXITCODE -ne 0) { Write-Host "FAILED: $name" -ForegroundColor Red; exit 1 }
 }
 
 Step 'cargo fmt --check'  { cargo fmt --all -- --check }
 Step 'cargo clippy'       { cargo clippy --workspace --all-targets -- -D warnings }
 Step 'cargo test'         { cargo test --workspace }
 if (-not $NoGui) {
-    Step 'ventana wgpu (--smoke)' { cargo run -q -p app-gui -- --smoke }
+    Step 'wgpu window (--smoke)' { cargo run -q -p app-gui -- --smoke }
 }
-Write-Host 'Todo en verde.' -ForegroundColor Green
+Write-Host 'All green.' -ForegroundColor Green

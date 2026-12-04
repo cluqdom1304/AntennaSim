@@ -1,23 +1,23 @@
-//! Cuadraturas numéricas.
+//! Numerical quadrature.
 //!
-//! - [`GaussLegendre`]: regla de Gauss-Legendre de orden arbitrario (nodos por Newton
-//!   sobre Pₙ con estimación inicial asintótica). Exacta para polinomios de grado ≤ 2n−1.
-//! - [`integrate_adaptive`]: Gauss-Kronrod 7-15 adaptativo por bisección (estilo QUADPACK
-//!   QAG), con estimación del error. Admite integrandos con singularidades integrables
-//!   en los extremos, porque nunca evalúa en ellos.
+//! - [`GaussLegendre`]: Gauss-Legendre rule of arbitrary order (nodes by Newton's method
+//!   on Pₙ from an asymptotic initial guess). Exact for polynomials of degree ≤ 2n−1.
+//! - [`integrate_adaptive`]: adaptive Gauss-Kronrod 7-15 by bisection (QUADPACK QAG style),
+//!   with error estimation. Handles integrable endpoint singularities, since it never
+//!   evaluates at the endpoints.
 //!
-//! Ambas son genéricas sobre el tipo integrado (`f64`, [`C64`], [`CVec3`]).
+//! Both are generic over the integrated type (`f64`, [`C64`], [`CVec3`]).
 
 use std::collections::BinaryHeap;
 use std::ops::{AddAssign, Mul, Sub};
 
 use crate::complex::{C64, CVec3};
 
-/// Tipo que se puede integrar: suma, escala por reales y tiene magnitud.
+/// A type that can be integrated: it adds, scales by reals and has a magnitude.
 pub trait Integrand:
     Copy + Default + AddAssign + Sub<Output = Self> + Mul<f64, Output = Self>
 {
-    /// Magnitud usada para estimar errores.
+    /// Magnitude used to estimate errors.
     fn magnitude(&self) -> f64;
 }
 
@@ -42,7 +42,7 @@ impl Integrand for CVec3 {
     }
 }
 
-/// Regla de Gauss-Legendre de `n` puntos en [−1, 1].
+/// `n`-point Gauss-Legendre rule on [−1, 1].
 #[derive(Debug, Clone)]
 pub struct GaussLegendre {
     nodes: Vec<f64>,
@@ -50,18 +50,18 @@ pub struct GaussLegendre {
 }
 
 impl GaussLegendre {
-    /// Construye la regla de `n` puntos (`n ≥ 1`).
+    /// Builds the `n`-point rule (`n ≥ 1`).
     ///
-    /// Los nodos se obtienen por Newton sobre Pₙ(x) a partir de la aproximación de
-    /// Tricomi; los pesos, de wᵢ = 2 / ((1 − xᵢ²) Pₙ'(xᵢ)²). Nodos en orden creciente.
+    /// Nodes are found by Newton's method on Pₙ(x) starting from Tricomi's approximation;
+    /// weights from wᵢ = 2 / ((1 − xᵢ²) Pₙ'(xᵢ)²). Nodes in increasing order.
     pub fn new(n: usize) -> Self {
-        assert!(n >= 1, "Gauss-Legendre necesita al menos un punto");
+        assert!(n >= 1, "Gauss-Legendre needs at least one point");
         let mut nodes = vec![0.0; n];
         let mut weights = vec![0.0; n];
         let nf = n as f64;
         let m = n.div_ceil(2);
         for i in 0..m {
-            // Raíz i-ésima (desde x = 1 hacia 0); estimación de Tricomi.
+            // i-th root (from x = 1 towards 0); Tricomi's estimate.
             let k = i as f64 + 1.0;
             let theta = std::f64::consts::PI * (k - 0.25) / (nf + 0.5);
             let mut x = (1.0 - (nf - 1.0) / (8.0 * nf * nf * nf)) * theta.cos();
@@ -75,7 +75,7 @@ impl GaussLegendre {
                     break;
                 }
             }
-            // Recalcular la derivada en la raíz final.
+            // Recompute the derivative at the final root.
             let (_, d) = legendre_and_derivative(n, x);
             if d.is_finite() {
                 dp = d;
@@ -92,27 +92,27 @@ impl GaussLegendre {
         Self { nodes, weights }
     }
 
-    /// Número de puntos.
+    /// Number of points.
     pub fn len(&self) -> usize {
         self.nodes.len()
     }
 
-    /// Siempre falso: una regla tiene al menos un punto.
+    /// Always false: a rule has at least one point.
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }
 
-    /// Nodos en [−1, 1], en orden creciente.
+    /// Nodes in [−1, 1], in increasing order.
     pub fn nodes(&self) -> &[f64] {
         &self.nodes
     }
 
-    /// Pesos asociados a [`Self::nodes`].
+    /// Weights associated with [`Self::nodes`].
     pub fn weights(&self) -> &[f64] {
         &self.weights
     }
 
-    /// Integral de `f` en [a, b].
+    /// Integral of `f` over [a, b].
     pub fn integrate<T: Integrand>(&self, a: f64, b: f64, mut f: impl FnMut(f64) -> T) -> T {
         let half = 0.5 * (b - a);
         let mid = 0.5 * (b + a);
@@ -124,7 +124,7 @@ impl GaussLegendre {
     }
 }
 
-/// Pₙ(x) y Pₙ'(x) por la recurrencia de Bonnet.
+/// Pₙ(x) and Pₙ'(x) by Bonnet's recurrence.
 fn legendre_and_derivative(n: usize, x: f64) -> (f64, f64) {
     let mut p0 = 1.0;
     let mut p1 = x;
@@ -142,8 +142,8 @@ fn legendre_and_derivative(n: usize, x: f64) -> (f64, f64) {
     (p1, dp)
 }
 
-// Gauss-Kronrod 7-15 (QUADPACK, qk15). Nodos de Kronrod en orden decreciente desde 1;
-// los de índice impar son los nodos de Gauss de 7 puntos.
+// Gauss-Kronrod 7-15 (QUADPACK, qk15). Kronrod nodes in decreasing order from 1;
+// those with odd index are the 7-point Gauss nodes.
 const XGK: [f64; 8] = [
     0.991_455_371_120_812_639_206_854_697_526_329,
     0.949_107_912_342_758_524_526_189_684_047_851,
@@ -171,7 +171,7 @@ const WG: [f64; 4] = [
     0.417_959_183_673_469_387_755_102_040_816_327,
 ];
 
-/// Una aplicación de Gauss-Kronrod 7-15 en [a, b]: (valor de Kronrod, estimación de error).
+/// One Gauss-Kronrod 7-15 application on [a, b]: (Kronrod value, error estimate).
 fn gk15<T: Integrand>(a: f64, b: f64, f: &mut impl FnMut(f64) -> T) -> (T, f64) {
     let half = 0.5 * (b - a);
     let mid = 0.5 * (a + b);
@@ -194,16 +194,16 @@ fn gk15<T: Integrand>(a: f64, b: f64, f: &mut impl FnMut(f64) -> T) -> (T, f64) 
     (k, (k - g).magnitude())
 }
 
-/// Resultado de una integración adaptativa.
+/// Result of an adaptive integration.
 #[derive(Debug, Clone, Copy)]
 pub struct AdaptiveResult<T> {
-    /// Valor estimado de la integral.
+    /// Estimated value of the integral.
     pub value: T,
-    /// Estimación (conservadora) del error absoluto.
+    /// (Conservative) estimate of the absolute error.
     pub error: f64,
-    /// Evaluaciones del integrando.
+    /// Integrand evaluations.
     pub evaluations: usize,
-    /// `true` si se alcanzó la tolerancia pedida.
+    /// `true` if the requested tolerance was reached.
     pub converged: bool,
 }
 
@@ -232,10 +232,10 @@ impl<T> Ord for Interval<T> {
     }
 }
 
-/// Integración adaptativa Gauss-Kronrod 7-15 de `f` en [a, b].
+/// Adaptive Gauss-Kronrod 7-15 integration of `f` over [a, b].
 ///
-/// Divide siempre el subintervalo con mayor error hasta que el error total sea
-/// ≤ max(`abs_tol`, `rel_tol`·|I|) o se agoten `max_intervals` subintervalos.
+/// Always bisects the subinterval with the largest error until the total error is
+/// ≤ max(`abs_tol`, `rel_tol`·|I|) or `max_intervals` subintervals have been used.
 pub fn integrate_adaptive<T: Integrand>(
     a: f64,
     b: f64,
@@ -269,10 +269,10 @@ pub fn integrate_adaptive<T: Integrand>(
                 converged: false,
             };
         }
-        let worst = heap.pop().expect("el montículo nunca está vacío");
+        let worst = heap.pop().expect("the heap is never empty");
         let m = 0.5 * (worst.a + worst.b);
         if m <= worst.a || m >= worst.b {
-            // Intervalo ya no divisible en f64.
+            // Interval can no longer be split in f64.
             heap.push(worst);
             return AdaptiveResult {
                 value: total,
@@ -296,7 +296,7 @@ pub fn integrate_adaptive<T: Integrand>(
             value: v2,
             error: e2,
         });
-        // Recalcular sumas desde cero evita acumular errores de redondeo.
+        // Recomputing the sums from scratch avoids accumulating round-off.
         total = T::default();
         total_err = 0.0;
         for iv in &heap {

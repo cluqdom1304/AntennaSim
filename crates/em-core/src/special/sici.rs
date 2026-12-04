@@ -1,15 +1,15 @@
-//! Integrales seno y coseno (A&S cap. 5):
+//! Sine and cosine integrals (A&S ch. 5):
 //!
 //! - Si(x)  = ∫₀ˣ sin t / t dt
 //! - Ci(x)  = γ + ln x + ∫₀ˣ (cos t − 1)/t dt
 //! - Cin(x) = ∫₀ˣ (1 − cos t)/t dt = γ + ln x − Ci(x)
 //!
-//! Cin es la que aparece en la teoría clásica del dipolo (p. ej. R_r = η/(4π)·Cin(2π)
-//! para el dipolo λ/2) y, al ser entera, no tiene la singularidad logarítmica de Ci.
+//! Cin is the one that appears in classical dipole theory (e.g. R_r = η/(4π)·Cin(2π) for
+//! the λ/2 dipole) and, being entire, lacks the logarithmic singularity of Ci.
 //!
-//! Método: series de potencias para |x| ≤ 2 y fracción continua de E₁(jx) (Lentz
-//! modificado) para |x| > 2, usando E₁(jx) = −Ci(x) + j(Si(x) − π/2). Cin usa su serie
-//! hasta |x| ≤ 4 y después γ + ln x − Ci(x).
+//! Method: power series for |x| ≤ 2 and the continued fraction of E₁(jx) (modified Lentz)
+//! for |x| > 2, using E₁(jx) = −Ci(x) + j(Si(x) − π/2). Cin uses its own series up to
+//! |x| ≤ 4 and γ + ln x − Ci(x) beyond.
 
 use std::f64::consts::FRAC_PI_2;
 
@@ -19,16 +19,16 @@ use crate::constants::EULER_GAMMA;
 const SERIES_LIMIT: f64 = 2.0;
 const CIN_SERIES_LIMIT: f64 = 4.0;
 
-/// Si, Ci y Cin evaluadas a la vez.
+/// Si, Ci and Cin evaluated together.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SiCi {
     pub si: f64,
-    /// NaN si x ≤ 0 (Ci es real solo para x > 0).
+    /// NaN if x ≤ 0 (Ci is real only for x > 0).
     pub ci: f64,
     pub cin: f64,
 }
 
-/// Calcula Si(x), Ci(x) y Cin(x).
+/// Computes Si(x), Ci(x) and Cin(x).
 pub fn sici(x: f64) -> SiCi {
     let ax = x.abs();
     let (si_abs, ci, cin) = if ax == 0.0 {
@@ -37,7 +37,7 @@ pub fn sici(x: f64) -> SiCi {
         let (s, c) = series(ax);
         (s, EULER_GAMMA + ax.ln() - c, c)
     } else if ax <= CIN_SERIES_LIMIT {
-        // La serie de Cin no cancela hasta x ≈ 4; γ + ln x − Ci sí, cerca de x = 2.
+        // The Cin series does not cancel up to x ≈ 4; γ + ln x − Ci does, near x = 2.
         let (s, c) = continued_fraction(ax);
         (s, c, series(ax).1)
     } else {
@@ -57,17 +57,17 @@ pub fn sici(x: f64) -> SiCi {
     }
 }
 
-/// Integral seno Si(x).
+/// Sine integral Si(x).
 pub fn si(x: f64) -> f64 {
     sici(x).si
 }
 
-/// Integral coseno Ci(x), x > 0.
+/// Cosine integral Ci(x), x > 0.
 pub fn ci(x: f64) -> f64 {
     sici(x).ci
 }
 
-/// Cin(x) = ∫₀ˣ (1 − cos t)/t dt (función par y entera).
+/// Cin(x) = ∫₀ˣ (1 − cos t)/t dt (even, entire function).
 pub fn cin(x: f64) -> f64 {
     sici(x).cin
 }
@@ -94,7 +94,7 @@ fn series(x: f64) -> (f64, f64) {
     (si, cin)
 }
 
-/// Fracción continua de e^{z}E₁(z) con z = jx (Lentz modificado). Devuelve (Si, Ci).
+/// Continued fraction for e^{z}E₁(z) with z = jx (modified Lentz). Returns (Si, Ci).
 fn continued_fraction(x: f64) -> (f64, f64) {
     const TINY: f64 = 1e-300;
     let mut b = C64::new(1.0, x);

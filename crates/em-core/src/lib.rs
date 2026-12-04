@@ -1,10 +1,10 @@
 //! # em-core
 //!
-//! Base numérica de AntennaSim: constantes físicas, números y vectores complejos,
-//! cuadraturas y funciones especiales.
+//! Numerical foundation of AntennaSim: physical constants, complex numbers and vectors,
+//! quadratures and special functions.
 //!
-//! Convenios del proyecto (ver `PLAN.md`, §3): fasores con `e^{+jωt}`, unidades SI,
-//! coordenadas esféricas con θ desde +Z y φ desde +X, amplitudes de pico.
+//! Project conventions (see `PLAN.md`, §3): phasors with `e^{+jωt}`, SI units,
+//! spherical coordinates with θ from +Z and φ from +X, peak amplitudes.
 
 pub mod complex;
 pub mod constants;

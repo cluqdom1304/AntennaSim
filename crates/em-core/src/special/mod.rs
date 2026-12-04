@@ -1,7 +1,7 @@
-//! Funciones especiales.
+//! Special functions.
 //!
-//! - [`bessel`]: J₀, J₁, Y₀, Y₁, I₀, I₁ con argumento complejo.
-//! - [`sici`]: integrales seno y coseno Si, Ci y Cin con argumento real.
+//! - [`bessel`]: J₀, J₁, Y₀, Y₁, I₀, I₁ with complex argument.
+//! - [`sici`]: sine and cosine integrals Si, Ci and Cin with real argument.
 
 pub mod bessel;
 pub mod sici;

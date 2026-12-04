@@ -1,22 +1,22 @@
-//! AntennaSim — interfaz gráfica.
+//! AntennaSim — graphical user interface.
 //!
-//! Fase 0: ventana mínima `eframe` + `wgpu` que muestra qué adaptador gráfico se usa.
-//! Se fuerza la GPU dedicada cuando existe (en portátiles con Optimus, la NVIDIA).
+//! Phase 0: minimal `eframe` + `wgpu` window that shows which graphics adapter is in use.
+//! The dedicated GPU is forced when present (on Optimus laptops, the NVIDIA one).
 //!
-//! Uso:
-//! - `app-gui`           abre la ventana.
-//! - `app-gui --smoke`   abre la ventana, dibuja unos fotogramas, imprime el adaptador y se cierra.
-//!   Código de salida 0 solo si el adaptador es una GPU dedicada.
+//! Usage:
+//! - `app-gui`           opens the window.
+//! - `app-gui --smoke`   opens the window, draws a few frames, prints the adapter and exits.
+//!   Exit code 0 only if the adapter is a dedicated GPU.
 
 use std::sync::{Arc, Mutex};
 
 use eframe::egui;
 use egui_wgpu::wgpu;
 
-/// Fotogramas que se dibujan en modo `--smoke` antes de cerrar.
+/// Frames drawn in `--smoke` mode before closing.
 const SMOKE_FRAMES: u32 = 10;
 
-/// Datos del adaptador elegido, en forma imprimible.
+/// Printable summary of the chosen adapter.
 #[derive(Debug, Clone)]
 struct AdapterSummary {
     name: String,
@@ -45,7 +45,7 @@ impl AdapterSummary {
             0x8086 => "Intel",
             0x1002 => "AMD",
             0x1414 => "Microsoft (software)",
-            _ => "desconocido",
+            _ => "unknown",
         }
     }
 
@@ -62,8 +62,8 @@ impl AdapterSummary {
     }
 }
 
-/// Elige adaptador: GPU dedicada > integrada > resto; entre iguales, la primera que
-/// pueda presentar en la superficie de la ventana.
+/// Picks the adapter: dedicated GPU > integrated > others; among equals, the first one
+/// that can present to the window surface.
 fn select_adapter(
     adapters: &[wgpu::Adapter],
     surface: Option<&wgpu::Surface<'_>>,
@@ -77,7 +77,7 @@ fn select_adapter(
     };
     for a in adapters {
         log::info!(
-            "adaptador disponible: {}",
+            "available adapter: {}",
             AdapterSummary::from_info(&a.get_info()).line()
         );
     }
@@ -86,7 +86,7 @@ fn select_adapter(
         .filter(|a| surface.is_none_or(|s| a.is_surface_supported(s)))
         .min_by_key(|a| rank(a.get_info().device_type))
         .cloned()
-        .ok_or_else(|| "ningún adaptador wgpu puede presentar en esta ventana".to_owned())
+        .ok_or_else(|| "no wgpu adapter can present to this window".to_owned())
 }
 
 struct App {
@@ -106,9 +106,9 @@ impl App {
             .as_ref()
             .map(|rs| AdapterSummary::from_info(&rs.adapter.get_info()));
         if let Some(a) = &adapter {
-            log::info!("adaptador elegido: {}", a.line());
+            log::info!("chosen adapter: {}", a.line());
         }
-        *report.lock().expect("mutex envenenado") = adapter.clone();
+        *report.lock().expect("poisoned mutex") = adapter.clone();
         Self {
             adapter,
             smoke,
@@ -121,7 +121,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading("AntennaSim");
-            ui.label("Fase 0 — ventana mínima eframe + wgpu");
+            ui.label("Phase 0 — minimal eframe + wgpu window");
             ui.separator();
             match &self.adapter {
                 Some(a) => {
@@ -129,13 +129,13 @@ impl eframe::App for App {
                         .num_columns(2)
                         .striped(true)
                         .show(ui, |ui| {
-                            ui.label("Adaptador");
+                            ui.label("Adapter");
                             ui.strong(&a.name);
                             ui.end_row();
-                            ui.label("Fabricante");
+                            ui.label("Vendor");
                             ui.label(a.vendor_name());
                             ui.end_row();
-                            ui.label("Tipo");
+                            ui.label("Type");
                             ui.label(format!("{:?}", a.device_type));
                             ui.end_row();
                             ui.label("Backend");
@@ -147,7 +147,7 @@ impl eframe::App for App {
                         });
                 }
                 None => {
-                    ui.colored_label(egui::Color32::RED, "No se está usando wgpu");
+                    ui.colored_label(egui::Color32::RED, "wgpu is not being used");
                 }
             }
         });
@@ -191,24 +191,22 @@ fn main() -> std::process::ExitCode {
         Box::new(move |cc| Ok(Box::new(App::new(cc, smoke, report_app)))),
     );
     if let Err(e) = result {
-        eprintln!("error al arrancar la ventana: {e}");
+        eprintln!("failed to start the window: {e}");
         return std::process::ExitCode::FAILURE;
     }
 
     if smoke {
-        let chosen = report.lock().expect("mutex envenenado").clone();
+        let chosen = report.lock().expect("poisoned mutex").clone();
         match chosen {
             Some(a) => {
-                println!("ADAPTADOR: {}", a.line());
+                println!("ADAPTER: {}", a.line());
                 if a.device_type == wgpu::DeviceType::DiscreteGpu {
-                    println!(
-                        "SMOKE OK: la ventana se dibujó {SMOKE_FRAMES} fotogramas sobre GPU dedicada"
-                    );
+                    println!("SMOKE OK: the window drew {SMOKE_FRAMES} frames on a dedicated GPU");
                     return std::process::ExitCode::SUCCESS;
                 }
-                println!("SMOKE FALLO: el adaptador no es una GPU dedicada");
+                println!("SMOKE FAILED: the adapter is not a dedicated GPU");
             }
-            None => println!("SMOKE FALLO: no se obtuvo estado wgpu"),
+            None => println!("SMOKE FAILED: no wgpu render state was obtained"),
         }
         return std::process::ExitCode::FAILURE;
     }

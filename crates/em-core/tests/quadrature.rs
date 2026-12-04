@@ -1,5 +1,5 @@
-//! Cuadraturas: nodos y pesos tabulados (A&S Tabla 25.4), exactitud polinómica e
-//! integrales con valor conocido.
+//! Quadratures: tabulated nodes and weights (A&S Table 25.4), polynomial exactness and
+//! integrals with known values.
 
 use std::f64::consts::PI;
 
@@ -9,7 +9,7 @@ use em_core::quadrature::{GaussLegendre, integrate_adaptive};
 
 #[test]
 fn gauss_legendre_table_25_4() {
-    // (n, nodos positivos, pesos), A&S Tabla 25.4.
+    // (n, positive nodes, weights), A&S Table 25.4.
     let table: [(usize, &[f64], &[f64]); 4] = [
         (2, &[0.577_350_269_189_626], &[1.0]),
         (
@@ -38,11 +38,11 @@ fn gauss_legendre_table_25_4() {
         let pos_nodes = &g.nodes()[half..];
         let pos_weights = &g.weights()[half..];
         for ((x, w), (xt, wt)) in pos_nodes.iter().zip(pos_weights).zip(xs.iter().zip(ws)) {
-            assert!((x - xt).abs() < 1e-15, "n={n}: nodo {x} vs {xt}");
-            assert!((w - wt).abs() < 1e-15, "n={n}: peso {w} vs {wt}");
+            assert!((x - xt).abs() < 1e-15, "n={n}: node {x} vs {xt}");
+            assert!((w - wt).abs() < 1e-15, "n={n}: weight {w} vs {wt}");
         }
     }
-    // Formas cerradas.
+    // Closed forms.
     let g = GaussLegendre::new(3);
     assert_relative_eq!(g.nodes()[2], (0.6_f64).sqrt(), max_relative = 1e-16);
     assert_relative_eq!(g.weights()[1], 8.0 / 9.0, max_relative = 1e-15);
@@ -53,7 +53,7 @@ fn gauss_legendre_exact_for_degree_2n_minus_1() {
     for n in [1, 2, 3, 7, 16, 33, 64] {
         let g = GaussLegendre::new(n);
         for deg in 0..2 * n {
-            // ∫₋₁¹ xᵈ dx = 2/(d+1) si d es par, 0 si es impar.
+            // ∫₋₁¹ xᵈ dx = 2/(d+1) if d is even, 0 if odd.
             let exact = if deg % 2 == 0 {
                 2.0 / (deg as f64 + 1.0)
             } else {
@@ -62,7 +62,7 @@ fn gauss_legendre_exact_for_degree_2n_minus_1() {
             let v = g.integrate(-1.0, 1.0, |x| x.powi(deg as i32));
             assert!(
                 (v - exact).abs() < 2e-15,
-                "n={n}, grado {deg}: {v} vs {exact}"
+                "n={n}, degree {deg}: {v} vs {exact}"
             );
         }
     }
@@ -76,7 +76,7 @@ fn gauss_legendre_high_order_is_consistent() {
         assert!((sum - 2.0).abs() < 1e-13, "n={n}: Σw = {sum}");
         assert!(
             g.nodes().windows(2).all(|p| p[0] < p[1]),
-            "n={n}: nodos no ordenados"
+            "n={n}: nodes not sorted"
         );
         assert!(g.weights().iter().all(|&w| w > 0.0));
         let v = g.integrate(0.0, PI, f64::sin);
@@ -112,7 +112,7 @@ fn adaptive_handles_endpoint_singularities() {
     // ∫₀¹ x^{−1/2} dx = 2
     let r = integrate_adaptive(0.0, 1.0, 1e-12, 1e-12, 500, |x: f64| 1.0 / x.sqrt());
     assert!(r.converged && (r.value - 2.0).abs() < 1e-11, "{r:?}");
-    // Error estimado honesto: el error real no supera el estimado.
+    // Honest error estimate: the actual error does not exceed the estimate.
     let r = integrate_adaptive(0.0, 1.0, 1e-10, 0.0, 200, |x: f64| (x * 50.0).sin().powi(2));
     let exact = 0.5 - (100.0_f64).sin() / 200.0;
     assert!(
@@ -123,7 +123,7 @@ fn adaptive_handles_endpoint_singularities() {
 
 #[test]
 fn adaptive_complex_oscillatory() {
-    // ∫₀^{10} e^{−j x²} dx — integral de Fresnel; referencia mpmath:
+    // ∫₀^{10} e^{−j x²} dx — Fresnel integral; mpmath reference:
     // = √(π/2)·[C(t) − j·S(t)], t = 10·√(2/π)  (mpmath, fresnelc/fresnels)
     let r = integrate_adaptive(0.0, 10.0, 1e-13, 1e-13, 2000, |x| {
         C64::from_polar(1.0, -x * x)
@@ -139,7 +139,7 @@ fn adaptive_complex_oscillatory() {
 
 #[test]
 fn adaptive_reports_non_convergence() {
-    // 1/x en (0, 1] diverge: no debe declarar convergencia.
+    // 1/x on (0, 1] diverges: convergence must not be reported.
     let r = integrate_adaptive(0.0, 1.0, 1e-10, 1e-10, 50, |x: f64| 1.0 / x);
     assert!(!r.converged);
 }
