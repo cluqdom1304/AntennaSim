@@ -10,10 +10,17 @@ repository.workspace = true
 description = "AntennaSim graphical user interface"
 
 [dependencies]
+em-core.workspace = true
+em-post.workspace = true
+em-analytic.workspace = true
+em-arrays.workspace = true
 eframe = { workspace = true, features = ["wgpu", "default_fonts"] }
 egui-wgpu.workspace = true
 log.workspace = true
 env_logger.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+rayon.workspace = true
 
 [lints]
 workspace = true

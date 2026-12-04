@@ -19,5 +19,9 @@ em-analytic.workspace = true
 em-arrays.workspace = true
 clap.workspace = true
 
+[dev-dependencies]
+# Phase 2 acceptance test: the viewer's model must report the same values as the CLI.
+app-gui = { path = "../app-gui" }
+
 [lints]
 workspace = true

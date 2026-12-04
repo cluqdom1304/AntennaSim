@@ -4,7 +4,7 @@ An electromagnetic antenna simulator written from scratch in Rust: in-house solv
 
 This is a personal project, built for fun and out of a genuine love for antennas and electromagnetics (yes, I'm a bit of a nerd). There's no rush and no commercial intent: the idea is to enjoy building it properly, understand every equation behind it, and end up with a tool for playing around with dipoles, arrays and Yagis while watching how they radiate. It is free software, and contributions are welcome.
 
-> **Current status (December 2026): Phase 1 complete.** A command-line tool computes the patterns, directivity, beamwidths, side lobes and impedances of ideal dipoles, monopoles, loops and dipole arrays (analytical models with an assumed current), and exports them as CSV. There is no numerical solver (MoM) yet and no graphical viewer: the next step is a first viewer (Phase 2). The full plan is in [`PLAN.md`](PLAN.md).
+> **Current status (December 2026): Phase 2 complete.** A command-line tool computes the patterns, directivity, beamwidths, side lobes and impedances of ideal dipoles, monopoles, loops and dipole arrays (analytical models with an assumed current), and exports them as CSV. A GPU viewer shows dipole arrays and their 3D pattern live while you move sliders, with E- and H-plane polar plots and the same numbers as the CLI. There is no numerical solver (MoM) yet: that is the next step (Phase 3). The full plan is in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -55,6 +55,7 @@ This is a personal project, built for fun and out of a genuine love for antennas
 - `Radiator`: the common far-field interface. Analytical models and arrays implement it today; the MoM solver will implement it too, so everything downstream (parameters, CLI, viewer) works unchanged.
 - Integration over the sphere (Gauss-Legendre × trapezoidal rule, sized from the electrical size of the source so it converges to round-off): radiated power, pattern maximum and directivity.
 - Pattern-cut analysis: half-power and first-null beamwidths, main lobes (including symmetric and grating lobes) and side-lobe level.
+- `PatternSummary`: the standard set of analysed cuts (principal cuts and the **E- and H-planes** through the beam maximum) that both the CLI and the viewer report, so they always agree.
 
 **`em-analytic` crate**, analytical models (level L0, assumed current distribution):
 
@@ -67,7 +68,13 @@ This is a personal project, built for fun and out of a genuine love for antennas
 
 **`antennasim` command (`app-cli`)**: summaries and CSV export for all of the above (see [Run](#run)).
 
-**`app-gui`**: a minimal `eframe` + `wgpu` window that automatically picks the dedicated GPU and shows which adapter it is using.
+**`app-gui`**, the viewer (`eframe` + `wgpu`, on the dedicated GPU when there is one):
+
+- 3D view with an orbit camera: the dipoles (or isotropic sources) and the radiation pattern, scaled and coloured in dB over an adjustable dynamic range, semi-transparent over the antenna.
+- E- and H-plane polar plots, with a read-out under the pointer.
+- Live sliders for element type and length, element axis, grid plane, number of elements, spacing and progressive phase (uniform amplitude), plus broadside/endfire shortcuts.
+- Panel with directivity, direction of the maximum, HPBW, FNBW and side-lobe level in both planes, and the equivalent `antennasim` command.
+- The physics runs in background threads, so the interface never freezes; while a slider is held the 3D pattern uses a coarser grid, and the full one when it is released.
 
 ## Installation and usage
 
@@ -129,18 +136,28 @@ AntennaSim — analytical model (level L0: assumed current distribution)
   elevation φ=0°            2.1509   90.000     2    78.078   180.000         —
   elevation φ=90°           2.1509   90.000     2    78.078   180.000         —
   azimuth θ=90°             2.1509     omni     —         —         —         —
+  E-plane                   2.1509    0.000     2    78.078   180.000         —
+  H-plane                   2.1509     omni     —         —         —         —
 ```
 
-The graphical window:
+The E- and H-planes are the cuts through the beam maximum that contain the electric and the magnetic field there (IEEE Std 145); their angles are measured from the maximum.
+
+The viewer:
 
 ```bash
-# Open the AntennaSim window
+# Open the viewer (four vertical half-wave dipoles, λ/2 apart, by default)
 cargo run --release -p app-gui
 
-# Quick check: draws a few frames, prints the GPU in use and exits.
-# Exits with code 0 only if a dedicated GPU is being used.
+# Open it with the model of an `antennasim array` command (same options)
+cargo run --release -p app-gui -- --n1 8 --n2 4 --beta1 -60 --beta2 45
+
+# Quick check: computes and draws the pattern, drags the β1 slider for 120 frames
+# measuring frame times, prints the GPU in use and exits.
+# Exits with code 0 only if everything was drawn on a dedicated GPU.
 cargo run --release -p app-gui -- --smoke
 ```
+
+In the 3D view, drag to rotate, use the wheel to zoom and double-click to reset the camera. The **Copy command** button copies the equivalent CLI command, which prints the same values as the panel.
 
 To force a specific backend, use the `wgpu` environment variables, e.g. `WGPU_BACKEND=dx12` or `WGPU_BACKEND=vulkan`.
 
@@ -159,6 +176,7 @@ cargo test -p em-core --test special_reference -- --nocapture
 cargo test -p em-analytic --test acceptance_9_1 -- --nocapture   # PLAN §9.1 table
 cargo test -p em-analytic --test reference_dipoles -- --nocapture
 cargo test -p em-arrays --test arrays -- --nocapture
+cargo test -p app-cli --test gui_parity -- --nocapture         # Phase 2: viewer = CLI
 ```
 
 ## Repository layout
@@ -175,7 +193,7 @@ AntennaSim/
 │  ├─ em-analytic/         # analytical models (L0) and induced EMF impedances
 │  ├─ em-arrays/           # array factor, layouts, steering
 │  ├─ app-cli/             # `antennasim` command-line tool
-│  └─ app-gui/             # graphical interface (eframe + wgpu)
+│  └─ app-gui/             # viewer: 3D pattern, polar plots, sliders (eframe + wgpu)
 ├─ validation/
 │  └─ reference/           # reference data and the scripts that generate it
 └─ scripts/
@@ -234,8 +252,10 @@ python validation/reference/gen_analytic_dipoles.py    # dipole D, R, HPBW and m
 | `eframe` / `egui` / `egui-wgpu` 0.38 (`wgpu` 30) | Window, interface and GPU |
 | `approx` 0.7 | Comparisons in tests |
 | `clap` 4.6 | Command-line parsing |
+| `glam` 0.34, `bytemuck` 1.25 | Camera matrices and GPU vertex buffers |
+| `rayon` 1.12 | Parallel sampling of the 3D pattern |
 
-`faer` (linear algebra), `rayon` (parallelism), `egui_plot`, `serde` + `toml` and `criterion` will be added as the phases need them.
+`faer` (linear algebra), `serde` + `toml` and `criterion` will be added as the phases need them.
 
 ### Contributing
 
@@ -244,6 +264,14 @@ Issues and pull requests are welcome. Before opening a pull request, run the che
 ## Validation
 
 Checked automatically on every `cargo test`.
+
+**Phase 2** (viewer):
+
+| What | How | Result |
+|---|---|---|
+| Viewer values = CLI values | `gui_parity` test: runs `antennasim` with the command generated by the viewer for 6 configurations (λ/2 dipoles, 8 × 4 steered planar array, isotropic line, endfire Hertzian dipoles, 3 × 3 short dipoles along x, long dipoles with grating lobes) | Directivity, direction of the maximum and HPBW/FNBW/SLL in both planes printed identically |
+| E- and H-planes | Synthetic beams with closed-form beamwidths (cos^m patterns, monopole on ground) | 10⁻⁸ rad |
+| Smooth live update | `app-gui --smoke` drags β1 one step per frame for 120 frames (GTX 1650) | Default array: 119 new 3D patterns, frames 10 ms mean; 16 × 16 dipoles at 2 λ: 45 new patterns, frames ≤ 17 ms |
 
 **Phase 1** (analytical models), the cases of `PLAN.md` §9.1 plus tighter references:
 
@@ -303,8 +331,8 @@ The full list is in `PLAN.md`, §12.
 |---|---|---|
 | 0 | Foundations: workspace, `em-core`, window on the GPU | ✅ Done |
 | 1 | Analytical theory: dipoles, arrays, directivity, mutual impedance, CLI | ✅ Done |
-| 2 | Minimal viewer: 3D pattern, polar plots, live sliders | ⏳ Next |
-| 3 | Straight-wire MoM, compared with NEC-2 | |
+| 2 | Minimal viewer: 3D pattern, polar plots, live sliders | ✅ Done (interface polish pending, in Phase 6) |
+| 3 | Straight-wire MoM, compared with NEC-2 | ⏳ Next |
 | 4 | Multiple wires: **first Yagi**, junctions, ground, loads, `.nec` files | |
 | 5 | Full parameter catalogue, array synthesis, Touchstone | |
 | 6 | Full interface: editor, Smith chart, dimensioned drawings, projects | |

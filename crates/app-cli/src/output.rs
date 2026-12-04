@@ -1,13 +1,12 @@
 //! Console summary and CSV export, shared by all subcommands.
 
-use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::f64::consts::{PI, TAU};
 use std::fmt::Write as _;
 use std::path::Path;
 
 use em_core::C64;
 use em_post::{
-    Cut, DirectivityReport, Radiator, analyze_cut, directivity_report, power_db, sample_cut,
-    spherical_components,
+    DirectivityReport, PatternSummary, Radiator, power_db, sample_cut, spherical_components,
 };
 
 use crate::Common;
@@ -35,6 +34,12 @@ fn ang(rad: f64) -> String {
     num(if d == 0.0 { 0.0 } else { d })
 }
 
+/// Angle with three decimals, without the "-0.000" that round-off would print.
+fn fmt_deg3(deg: f64) -> String {
+    let d = if deg.abs() < 5e-4 { 0.0 } else { deg };
+    format!("{d:.3}")
+}
+
 pub fn fmt_ohm(z: C64) -> String {
     let sign = if z.im < 0.0 { '−' } else { '+' };
     format!("{:.4} {sign} j{:.4} Ω", z.re, z.im.abs())
@@ -45,7 +50,7 @@ type Res<T = ()> = Result<T, Box<dyn std::error::Error>>;
 /// Incremental console report for one model.
 pub struct Report<'a> {
     common: &'a Common,
-    directivity: Option<DirectivityReport>,
+    summary: Option<PatternSummary>,
 }
 
 impl<'a> Report<'a> {
@@ -53,7 +58,7 @@ impl<'a> Report<'a> {
         println!("AntennaSim — analytical model (level L0: assumed current distribution)");
         let r = Self {
             common,
-            directivity: None,
+            summary: None,
         };
         r.line("Model", model);
         r.line(
@@ -80,10 +85,8 @@ impl<'a> Report<'a> {
     }
 
     pub fn radiation<R: Radiator + ?Sized>(&mut self, src: &R) -> Res<DirectivityReport> {
-        let rep = directivity_report(src);
-        if rep.radiated_power.is_nan() || rep.radiated_power <= 0.0 {
-            return Err("the model radiates no power".into());
-        }
+        let summary = PatternSummary::compute(src).ok_or("the model radiates no power")?;
+        let rep = summary.directivity;
         self.line(
             "Radiated power",
             format!("{} W", fmt_sig(rep.radiated_power, 8)),
@@ -99,43 +102,26 @@ impl<'a> Report<'a> {
                 dir.phi_deg()
             ),
         );
-        self.directivity = Some(rep);
+        self.summary = Some(summary);
         Ok(rep)
     }
 
-    /// Principal cuts, plus the two cuts through the beam maximum when none of the
-    /// principal ones contains it.
-    fn cut_list<R: Radiator + ?Sized>(&self, src: &R) -> Vec<Cut> {
-        let mut cuts = vec![
-            Cut::Elevation { phi: 0.0 },
-            Cut::Elevation { phi: FRAC_PI_2 },
-            Cut::Azimuth { theta: FRAC_PI_2 },
-        ];
-        if let Some(rep) = &self.directivity {
-            let best = cuts
-                .iter()
-                .map(|c| analyze_cut(src, *c).peak.intensity)
-                .fold(0.0, f64::max);
-            if best < rep.maximum.intensity * (1.0 - 1e-9) {
-                let d = rep.maximum.direction;
-                cuts.push(Cut::Elevation { phi: d.phi });
-                cuts.push(Cut::Azimuth { theta: d.theta });
-            }
-        }
-        cuts
+    fn summary(&self) -> Res<&PatternSummary> {
+        Ok(self.summary.as_ref().ok_or("radiation() must run first")?)
     }
 
-    pub fn cuts<R: Radiator + ?Sized>(&self, src: &R) -> Res {
-        let rep = self
-            .directivity
-            .ok_or("radiation() must run before cuts()")?;
+    /// Table of the standard cuts of [`PatternSummary`]: principal cuts, cuts through the
+    /// maximum when needed, and the E- and H-planes (angles measured from the maximum).
+    pub fn cuts(&self) -> Res {
+        let summary = self.summary()?;
+        let rep = summary.directivity;
         println!(
             "  {:<22} {:>9} {:>8} {:>5} {:>9} {:>9} {:>9}",
             "Pattern cut", "peak dBi", "at (°)", "beams", "HPBW (°)", "FNBW (°)", "SLL (dB)"
         );
-        for cut in self.cut_list(src) {
-            let a = analyze_cut(src, cut);
-            let deg = |x: Option<f64>| x.map_or("—".into(), |v| format!("{:.3}", v.to_degrees()));
+        for c in &summary.cuts {
+            let a = &c.analysis;
+            let deg = |x: Option<f64>| x.map_or("—".into(), |v| fmt_deg3(v.to_degrees()));
             let sll = a
                 .side_lobe_level_db()
                 .map_or("—".into(), |v| format!("{v:.3}"));
@@ -144,13 +130,13 @@ impl<'a> Report<'a> {
                 ("omni".to_string(), "—".to_string())
             } else {
                 (
-                    format!("{:.3}", a.peak.angle.to_degrees()),
+                    fmt_deg3(a.peak.angle.to_degrees()),
                     a.main_lobes.len().to_string(),
                 )
             };
             println!(
                 "  {:<22} {:>9.4} {:>8} {:>5} {:>9} {:>9} {:>9}",
-                cut.label(),
+                c.name,
                 peak,
                 at,
                 beams,
@@ -163,15 +149,13 @@ impl<'a> Report<'a> {
     }
 
     pub fn export<R: Radiator + ?Sized>(&self, src: &R) -> Res {
-        let rep = self
-            .directivity
-            .ok_or("radiation() must run before export()")?;
+        let summary = self.summary()?;
         if let Some(path) = &self.common.cuts_csv {
-            write_cuts(path, src, &rep, &self.cut_list(src), self.common.cut_step)?;
+            write_cuts(path, src, summary, self.common.cut_step)?;
             println!("  Wrote {}", path.display());
         }
         if let Some(path) = &self.common.grid_csv {
-            write_grid(path, src, &rep, self.common.grid_step)?;
+            write_grid(path, src, &summary.directivity, self.common.grid_step)?;
             println!("  Wrote {}", path.display());
         }
         Ok(())
@@ -188,18 +172,18 @@ fn steps(step_deg: f64, span_deg: f64) -> Res<usize> {
 fn write_cuts<R: Radiator + ?Sized>(
     path: &Path,
     src: &R,
-    rep: &DirectivityReport,
-    cuts: &[Cut],
+    summary: &PatternSummary,
     step_deg: f64,
 ) -> Res {
     let n = steps(step_deg, 360.0)?;
+    let rep = &summary.directivity;
     let mut s = String::from(
         "cut,angle_deg,theta_deg,phi_deg,directivity_dbi,e_theta_abs_v,e_theta_phase_deg,\
          e_phi_abs_v,e_phi_phase_deg\n",
     );
-    for cut in cuts {
-        let label = cut.label();
-        for p in sample_cut(src, *cut, n) {
+    for c in &summary.cuts {
+        let label = &c.name;
+        for p in sample_cut(src, c.cut(), n) {
             let d = p.direction;
             let f = if src.domain().contains(d.r_hat()) {
                 src.far_field(d.r_hat())

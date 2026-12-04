@@ -62,8 +62,8 @@ fn half_wave_dipole_summary_and_csv() {
     assert!(stdout.contains("78.078"), "{stdout}");
 
     let (h, rows) = read_csv(&cuts);
-    // Three principal cuts, 360 samples each at the default 1° step.
-    assert_eq!(rows.len(), 3 * 360);
+    // Three principal cuts plus the E- and H-planes, 360 samples each at the default 1° step.
+    assert_eq!(rows.len(), 5 * 360);
     let (c_cut, c_theta, c_d) = (
         col(&h, "cut"),
         col(&h, "theta_deg"),

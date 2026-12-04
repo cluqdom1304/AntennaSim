@@ -287,7 +287,7 @@ fn run_dipole(a: DipoleArgs) -> Res {
             ),
         }
     }
-    r.cuts(&dip)?;
+    r.cuts()?;
     r.export(&dip)
 }
 
@@ -327,7 +327,7 @@ fn run_monopole(a: MonopoleArgs) -> Res {
             "undefined: the base current vanishes (h = nλ/2)".into(),
         ),
     }
-    r.cuts(&mono)?;
+    r.cuts()?;
     r.export(&mono)
 }
 
@@ -356,7 +356,7 @@ fn run_loop(a: LoopArgs) -> Res {
             lp.small_loop_radiation_resistance()
         ),
     );
-    r.cuts(&lp)?;
+    r.cuts()?;
     r.export(&lp)
 }
 
@@ -459,7 +459,7 @@ fn run_array(a: ArrayArgs) -> Res {
     r.line("Geometry", geometry);
     r.reference_current("element reference current × excitation weight");
     r.radiation(&arr)?;
-    r.cuts(&arr)?;
+    r.cuts()?;
     r.export(&arr)
 }
 

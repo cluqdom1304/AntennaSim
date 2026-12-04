@@ -6,6 +6,9 @@
 //!   r̂(t) = cos t ẑ + sin t (cos φ₀ x̂ + sin φ₀ ŷ), t ∈ [−180°, 180°). For t ≥ 0 it is
 //!   θ = t at φ₀; for t < 0 it is θ = −t at φ₀ + 180°.
 //! - [`Cut::Azimuth`] at θ₀ is the cone θ = θ₀, with t = φ ∈ [0°, 360°).
+//! - [`Cut::Plane`] is any great circle r̂(t) = cos t **a** + sin t **b**, with **a** ⟂ **b**
+//!   unit vectors and t ∈ [−180°, 180°). The E- and H-planes of
+//!   [`crate::summary::principal_planes`] are of this kind, with t = 0 at the beam maximum.
 //!
 //! The analysis samples the cut densely (≥ 7200 points, more for electrically large
 //! sources), then refines every feature: maxima and minima by golden-section search and
@@ -26,6 +29,8 @@ pub enum Cut {
     Elevation { phi: f64 },
     /// Cone of constant polar angle `theta` (radians).
     Azimuth { theta: f64 },
+    /// Great circle through the orthonormal vectors `a` (t = 0) and `b` (t = 90°).
+    Plane { a: Vec3, b: Vec3 },
 }
 
 impl Cut {
@@ -38,6 +43,10 @@ impl Cut {
                 Vec3::new(st * cp, st * sp, ct)
             }
             Cut::Azimuth { theta } => Vec3::r_hat(theta, t),
+            Cut::Plane { a, b } => {
+                let (st, ct) = t.sin_cos();
+                a * ct + b * st
+            }
         }
     }
 
@@ -49,7 +58,7 @@ impl Cut {
     /// First angle of the canonical range: −π for elevation cuts, 0 for azimuth cuts.
     pub fn start(self) -> f64 {
         match self {
-            Cut::Elevation { .. } => -PI,
+            Cut::Elevation { .. } | Cut::Plane { .. } => -PI,
             Cut::Azimuth { .. } => 0.0,
         }
     }
@@ -65,6 +74,10 @@ impl Cut {
         match self {
             Cut::Elevation { phi } => format!("elevation φ={}°", fmt_deg(phi)),
             Cut::Azimuth { theta } => format!("azimuth θ={}°", fmt_deg(theta)),
+            Cut::Plane { a, b } => {
+                let n = a.cross(b);
+                format!("plane ⟂ ({:.3}, {:.3}, {:.3})", n.x, n.y, n.z)
+            }
         }
     }
 }
